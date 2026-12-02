@@ -1,0 +1,34 @@
+name: build-ocr-exe
+on: { workflow_dispatch: {} }
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Tesseract + Ghostscript
+        run: choco install --no-progress -y tesseract ghostscript
+      - name: Zimanên OCRê (kmr, tur, eng)
+        shell: pwsh
+        run: |
+          $td = "C:\Program Files\Tesseract-OCR\tessdata"
+          foreach ($l in @('kmr','tur','eng')) {
+            iwr "https://github.com/tesseract-ocr/tessdata_fast/raw/main/$l.traineddata" -OutFile "$td\$l.traineddata"
+          }
+      - name: Python deps
+        run: pip install ocrmypdf pyinstaller
+      - name: Ghostscriptê bibîne
+        shell: pwsh
+        run: |
+          $gs = Get-ChildItem "C:\Program Files\gs" -Directory | Select-Object -First 1
+          "GS_DIR=$($gs.FullName)" >> $env:GITHUB_ENV
+      - name: PyInstaller build
+        shell: pwsh
+        run: |
+          pyinstaller --onedir --name ocr `
+            --add-data "C:\Program Files\Tesseract-OCR;tesseract" `
+            --add-data "$env:GS_DIR;gs" `
+            ocr.py
+      - uses: actions/upload-artifact@v4
+        with: { name: ocrmypdf-windows, path: dist/ocr }
